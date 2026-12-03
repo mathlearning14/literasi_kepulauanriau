@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FlipCard Literasi "Dengar & Pahami" - Edisi Kepulauan Riau</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <!-- Font Awesome untuk Ikon Interaktif -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background: linear-gradient(135deg, #ecfdf5 0%, #e0f2fe 50%, #fef9c3 100%);
+      user-select: none; /* Mencegah seleksi teks tidak sengaja saat menyentuh layar PID */
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+
+    /* Perspektif 3D untuk FlipCard */
+    .perspective-1000 {
+      perspective: 1200px;
+    }
+
+    /* Custom Scrollbar halus untuk daftar pertanyaan pada layar kecil */
+    .custom-scroll::-webkit-scrollbar {
+      width: 8px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Animasi masuk saat kartu yang dipilih murid muncul & berbalik */
+    @keyframes popInCard {
+      0% { opacity: 0; transform: scale(0.85) rotateY(-90deg); }
+      100% { opacity: 1; transform: scale(1) rotateY(0deg); }
+    }
+    .animate-pop-flip {
+      animation: popInCard 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col text-slate-800 overflow-x-hidden">
+
+  <!-- HEADER / TOP BAR (Nuansa Melayu & Bahari Kepulauan Riau) -->
+  <header class="bg-white/95 backdrop-blur-md border-b-2 border-amber-300 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <!-- Judul & Identitas -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-emerald-600 via-teal-600 to-amber-500 text-white flex items-center justify-center shadow-md border border-amber-200">
+          <i class="fa-solid fa-compass text-lg sm:text-xl"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-xl font-extrabold text-slate-900 tracking-tight leading-tight">
+            FlipCard Literasi <span class="text-emerald-700">"Kepulauan Riau"</span>
+          </h1>
+          <p class="text-xs text-slate-600 font-medium">
+            Edisi Budaya, Bahari & Sejarah Kepri &bull; Selesai: <strong id="completedCountText" class="text-emerald-700">0/150</strong>
+          </p>
+        </div>
+      </div>
+
+      <!-- Tab Pilihan Tingkat Bintang (Tampil 50 Kartu dalam 1 Layar) -->
+      <div class="flex items-center gap-1.5 sm:gap-2 bg-slate-100 p-1.5 rounded-2xl border border-slate-200" id="starTabs">
+        <!-- Tab Bintang 1, 2, 3 dirender lewat JavaScript -->
+      </div>
+
+      <!-- Kontrol Cepat di Header -->
+      <div class="flex items-center gap-2">
+        <!-- Tombol Acak Kartu -->
+        <button onclick="pickRandomCard()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-95 text-white font-semibold text-xs sm:text-sm flex items-center gap-1.5 shadow-sm transition cursor-pointer">
+          <i class="fa-solid fa-shuffle"></i>
+          <span>Acak</span>
+        </button>
+
+        <!-- Tombol Reset Progres -->
+        <button onclick="resetProgress()" title="Reset status kartu selesai" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 active:scale-95 text-rose-700 font-semibold text-xs sm:text-sm flex items-center gap-1.5 border border-rose-200 transition cursor-pointer">
+          <i class="fa-solid fa-rotate-right"></i>
+          <span class="hidden md:inline">Reset</span>
+        </button>
+
+        <!-- Tombol Layar Penuh (Sangat berguna di PID) -->
+        <button onclick="toggleFullScreen()" title="Mode Layar Penuh PID" class="p-2 sm:p-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 active:scale-95 text-white transition cursor-pointer">
+          <i id="fullscreenIcon" class="fa-solid fa-expand text-sm sm:text-base"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN STAGE: PAPAN 50 NOMOR KARTU DALAM 1 LAYAR -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-3 sm:py-4 flex flex-col justify-center">
+    <div id="cardsWallContainer" class="w-full">
+      <!-- 50 kartu untuk tingkat bintang aktif dirender dalam 1 layar di sini -->
+    </div>
+  </main>
+
+  <!-- ================= OVERLAY / MODAL KARTU TERBUKA (SAAT MURID MEMILIH KARTU) ================= -->
+  <div id="activeCardModal" class="fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-6" onclick="handleBackdropClick(event)">
+    <div class="w-full max-w-4xl perspective-1000 my-auto" onclick="event.stopPropagation()">
+
+      <!-- KARTU AKTIF YANG TERBUKA -->
+      <div id="modalCardBox" class="animate-pop-flip bg-white shadow-2xl border-4 border-emerald-500 rounded-3xl p-5 sm:p-8 flex flex-col justify-between text-slate-800 max-h-[90vh]">
+
+        <!-- Header Kartu Terbuka -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b-2 border-slate-100">
+          <div class="flex items-center gap-2.5">
+            <span id="backCardNumber" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 text-white font-display font-extrabold text-base sm:text-xl shadow-sm">
+              KARTU ★ #1
+            </span>
+            <div>
+              <span id="backTopicLabel" class="font-bold text-slate-800 text-sm sm:text-base uppercase tracking-wide block leading-tight">
+                SEJARAH & BUDAYA KEPRI
+              </span>
+              <span id="backCategorySub" class="text-xs text-slate-500 font-medium">
+                Kategori: Sejarah & Budaya Melayu
+              </span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <span id="backDifficultyBadge" class="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-800 border border-amber-300 font-bold text-xs sm:text-sm">
+              TINGKAT: ★ (Mudah)
+            </span>
+            <!-- Tombol Tutup Kembali ke Papan Nomor -->
+            <button onclick="closeCardModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 active:scale-95 text-white font-bold text-xs sm:text-sm flex items-center gap-2 shadow-sm transition cursor-pointer">
+              <i class="fa-solid fa-table-cells"></i>
+              <span>Tutup & Pilih Nomor Lain</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Konten Utama Kartu (Scrollable jika pertanyaan panjang) -->
+        <div class="flex-1 overflow-y-auto custom-scroll my-4 space-y-5 pr-1">
+
+          <!-- KOTAK KUNING: STIMULUS BACAAN -->
+          <div class="rounded-2xl bg-amber-50 border-2 border-amber-400 p-4 sm:p-5 shadow-sm relative">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+              <div class="flex items-center gap-2 text-amber-800 font-extrabold text-xs sm:text-sm uppercase tracking-wider">
+                <i class="fa-solid fa-volume-high text-amber-600 text-base"></i>
+                <span>Teks Stimulus (Bacakan Maksimal 2x)</span>
+              </div>
+
+              <!-- Kontrol Pedagogis Guru: Sembunyikan Teks & Bacakan Suara -->
+              <div class="flex flex-wrap items-center gap-2">
+                <!-- Tombol Hitung Pembacaan (0/2) -->
+                <button id="btnReadCount" onclick="incrementReadCount()" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer" title="Penanda berapa kali teks sudah dibacakan">
+                  <i class="fa-solid fa-check-double"></i>
+                  <span>Dibaca: <strong id="readCounterText">0/2</strong></span>
+                </button>
+
+                <!-- Tombol Text-to-Speech (Suara Otomatis) -->
+                <button id="btnSpeak" onclick="speakStimulus()" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 active:scale-95 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer">
+                  <i id="speakIcon" class="fa-solid fa-play"></i>
+                  <span id="speakText">Putar Suara</span>
+                </button>
+
+                <!-- Tombol Mode Menyimak (Sembunyikan/Tampilkan Teks Stimulus di PID) -->
+                <button id="btnToggleStimulus" onclick="toggleStimulusVisibility()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 active:scale-95 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer">
+                  <i id="eyeIcon" class="fa-solid fa-eye-slash"></i>
+                  <span id="eyeText">Sembunyikan Teks</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Isi Teks Stimulus -->
+            <div id="stimulusTextWrapper" class="transition-all duration-300">
+              <p id="backStimulusText" class="text-slate-900 font-semibold text-lg sm:text-2xl leading-relaxed">
+                "Ibu kota Provinsi Kepulauan Riau adalah Kota Tanjungpinang yang terletak di Pulau Bintan."
+              </p>
+            </div>
+
+            <!-- Placeholder saat Teks Disembunyikan (Mode Menyimak Murni) -->
+            <div id="stimulusHiddenPlaceholder" class="hidden py-4 px-3 rounded-xl bg-amber-100/70 border border-dashed border-amber-400 text-center">
+              <p class="text-amber-900 font-bold text-base sm:text-lg flex items-center justify-center gap-2">
+                <i class="fa-solid fa-ear-listen text-xl text-amber-600"></i>
+                <span>Mode Menyimak Aktif — Dengarkan baik-baik bacaan dari Guru!</span>
+              </p>
+              <p class="text-xs sm:text-sm text-amber-700 mt-1">
+                Klik tombol <strong>"Tampilkan Teks"</strong> di atas untuk mengecek kebenaran informasi.
+              </p>
+            </div>
+          </div>
+
+          <!-- KOTAK PERTANYAAN -->
+          <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 sm:p-5">
+            <div class="flex flex-wrap items-center justify-between gap-1 mb-3">
+              <h3 class="font-display font-extrabold text-emerald-800 text-sm sm:text-base uppercase tracking-wider flex items-center gap-2">
+                <i class="fa-solid fa-circle-question text-emerald-600 text-lg"></i>
+                <span>Pertanyaan Pemahaman</span>
+              </h3>
+              <span class="text-xs font-medium text-slate-500">Sentuh pertanyaan untuk menandai sudah dijawab</span>
+            </div>
+
+            <ol id="backQuestionsList" class="space-y-2.5">
+              <!-- Daftar pertanyaan dirender lewat JavaScript -->
+            </ol>
+          </div>
+
+        </div>
+
+        <!-- Footer Kartu Terbuka: Tandai Selesai & Tutup -->
+        <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <button id="btnMarkDone" onclick="toggleCardCompleted()" class="px-5 py-2.5 rounded-xl font-bold text-sm sm:text-base flex items-center gap-2 transition cursor-pointer border">
+            <i class="fa-regular fa-circle-check text-lg"></i>
+            <span>Tandai Kartu Selesai</span>
+          </button>
+
+          <button onclick="closeCardModal()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-sm sm:text-base flex items-center gap-2 shadow-sm transition cursor-pointer">
+            <span>Kembali ke Daftar Kartu</span>
+            <i class="fa-solid fa-arrow-right"></i>
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= DATA & LOGIKA APLIKASI (150 SOAL KONTEKS KEPULAUAN RIAU) ================= -->
+  <script>
+    const rawCardsByStar = {
+      // =========================================================================
+      // BINTANG 1 (★): 50 SOAL - DETAIL & FAKTA EKSPLISIT SEPUTAR KEPULAUAN RIAU
+      // =========================================================================
+      1: [
+        { topic: "GEOGRAFI KEPRI", cat: "Geografi & Wilayah", stimulus: "Ibu kota Provinsi Kepulauan Riau adalah Kota Tanjungpinang yang terletak di bagian selatan Pulau Bintan.", questions: ["Apa nama ibu kota Provinsi Kepulauan Riau?", "Di pulau mana Kota Tanjungpinang terletak?"] },
+        { topic: "SEJARAH & SASTRA", cat: "Sejarah & Budaya Melayu", stimulus: "Raja Ali Haji adalah pujangga besar asal Pulau Penyengat yang menulis karya sastra terkenal berjudul Gurindam Dua Belas.", questions: ["Dari pulau mana Raja Ali Haji berasal?", "Apa judul karya sastra terkenal yang ditulis oleh Raja Ali Haji?"] },
+        { topic: "IKON INFRASTRUKTUR", cat: "Geografi & Pembangunan", stimulus: "Jembatan Barelang di Kota Batam terdiri dari enam buah jembatan yang menghubungkan Pulau Batam, Pulau Rempang, dan Pulau Galang.", questions: ["Ada berapa jumlah jembatan dalam rangkaian Jembatan Barelang?", "Sebutkan tiga pulau utama yang dihubungkan oleh Jembatan Barelang!"] },
+        { topic: "KULINER KHAS", cat: "Kuliner & Tradisi Kepri", stimulus: "Gonggong adalah makanan laut khas Kepulauan Riau berupa siput laut rebus yang biasa disantap dengan sambal cabai dan perasan jeruk nipis.", questions: ["Hewan laut jenis apakah gonggong itu?", "Dengan pelengkap apa gonggong biasanya disantap?"] },
+        { topic: "WILAYAH KEPULAUAN", cat: "Geografi & Wilayah", stimulus: "Provinsi Kepulauan Riau memiliki dua kota dan lima kabupaten, yaitu Kota Batam, Kota Tanjungpinang, Kabupaten Bintan, Karimun, Lingga, Natuna, dan Kepulauan Anambas.", questions: ["Berapa jumlah kota dan kabupaten di Provinsi Kepulauan Riau?", "Sebutkan dua kota yang ada di Kepulauan Riau!"] },
+        { topic: "SENI & TARI", cat: "Sejarah & Budaya Melayu", stimulus: "Tari Tandak merupakan tarian pergaulan masyarakat Melayu Kepulauan Riau yang ditarikan secara berpasangan sambil berbalas pantun.", questions: ["Apa nama tarian pergaulan Melayu yang disebutkan dalam teks?", "Apa yang dilakukan para penari sambil menari Tandak?"] },
+        { topic: "BUSANA ADAT", cat: "Sejarah & Budaya Melayu", stimulus: "Tanjak adalah penutup kepala tradisional laki-laki Melayu yang terbuat dari kain songket yang dilipat dengan bentuk runcing ke atas.", questions: ["Siapa yang mengenakan penutup kepala bernama tanjak?", "Terbuat dari kain apakah tanjak tradisional Melayu?"] },
+        { topic: "WARISAN SEJARAH", cat: "Sejarah & Budaya Melayu", stimulus: "Masjid Raya Sultan Riau di Pulau Penyengat terkenal unik karena konon dibangun menggunakan putih telur sebagai salah satu bahan perekat bangunannya.", questions: ["Di pulau mana Masjid Raya Sultan Riau berada?", "Bahan unik apa yang konon digunakan sebagai perekat dinding masjid tersebut?"] },
+        { topic: "KULINER KHAS", cat: "Kuliner & Tradisi Kepri", stimulus: "Lakse adalah hidangan mi sagu khas Kepulauan Riau yang disajikan dengan kuah santan ikan tongkol berbumbu kari.", questions: ["Terbuat dari bahan apakah mi pada hidangan lakse?", "Ikan apa yang digunakan sebagai campuran kuah lakse?"] },
+        { topic: "WISATA BAHARI", cat: "Wisata & Alam Kepri", stimulus: "Pantai Trikora di Kabupaten Bintan memiliki garis pantai berpasir putih halus dengan deretan batu granit besar di tepi lautnya.", questions: ["Di kabupaten mana letak Pantai Trikora?", "Sebutkan dua ciri khas pemandangan di Pantai Trikora!"] },
+        { topic: "SEJARAH KESULTANAN", cat: "Sejarah & Budaya Melayu", stimulus: "Kabupaten Lingga dikenal dengan julukan Bunda Tanah Melayu karena pernah menjadi pusat pemerintahan Kesultanan Riau-Lingga.", questions: ["Apa julukan yang diberikan untuk Kabupaten Lingga?", "Mengapa Kabupaten Lingga mendapat julukan tersebut?"] },
+        { topic: "KULINER KHAS", cat: "Kuliner & Tradisi Kepri", stimulus: "Otak-otak khas Tanjungpinang terbuat dari daging ikan tenggiri atau sotong yang dibungkus daun kelapa lalu dipanggang di atas bara api.", questions: ["Ikan apa yang menjadi bahan utama otak-otak Tanjungpinang?", "Bagaimana cara mematangkan otak-otak tersebut?"] },
+        { topic: "GEOGRAFI PERBATASAN", cat: "Geografi & Wilayah", stimulus: "Pulau Sekatung di Kabupaten Natuna merupakan salah satu pulau terluar Indonesia yang berbatasan langsung dengan Laut Natuna Utara.", questions: ["Di kabupaten mana letak Pulau Sekatung?", "Dengan perairan mana pulau tersebut berbatasan langsung?"] },
+        { topic: "ALAT MUSIK TRADISI", cat: "Sejarah & Budaya Melayu", stimulus: "Kompang adalah alat musik pukul tradisional Melayu berbentuk bundar seperti rebana yang dimainkan secara berkelompok dalam acara pernikahan.", questions: ["Bagaimana bentuk alat musik kompang?", "Pada acara apa kompang biasanya dimainkan secara berkelompok?"] },
+        { topic: "SUMBER DAYA ALAM", cat: "Ekonomi & Sumber Daya", stimulus: "Sejak zaman dahulu, Pulau Bintan dan Pulau Karimun dikenal sebagai penghasil tambang batu granit dan bauksit yang melimpah.", questions: ["Sebutkan dua pulau yang dikenal sebagai penghasil tambang tersebut!", "Dua jenis hasil tambang apa yang disebutkan dalam teks?"] },
+        { topic: "FESTIVAL BUDAYA", cat: "Wisata & Alam Kepri", stimulus: "Setiap bulan Oktober, Festival Sungai Carang digelar di Tanjungpinang dengan mengadakan lomba perahu naga dan bazar kuliner Melayu.", questions: ["Pada bulan apa Festival Sungai Carang dilaksanakan?", "Sebutkan dua kegiatan yang ada dalam festival tersebut!"] },
+        { topic: "KULINER KHAS", cat: "Kuliner & Tradisi Kepri", stimulus: "Teh Obeng adalah sebutan khas masyarakat Batam dan Tanjungpinang untuk minuman es teh manis yang sering dipesan di kedai kopi.", questions: ["Apa arti dari istilah Teh Obeng di Batam dan Tanjungpinang?", "Di mana masyarakat biasanya memesan minuman tersebut?"] },
+        { topic: "FAUNA LAUT", cat: "Wisata & Alam Kepri", stimulus: "Perairan Kepulauan Anambas menjadi habitat alami penyu hijau dan penyu sisik yang sering naik ke pantai berpasir untuk bertelur pada malam hari.", questions: ["Dua jenis penyu apa yang hidup di perairan Kepulauan Anambas?", "Kapan penyu-penyu tersebut naik ke pantai untuk bertelur?"] },
+        { topic: "BUSANA ADAT", cat: "Sejarah & Budaya Melayu", stimulus: "Baju Kurung Teluk Belanga adalah pakaian adat Melayu yang memiliki kerah bundar tanpa lipatan dan dilengkapi satu kancing di bagian leher.", questions: ["Apa nama pakaian adat Melayu yang dijelaskan pada teks?", "Bagaimana bentuk kerah pada Baju Kurung Teluk Belanga?"] },
+        { topic: "TRANSPORTASI LAUT", cat: "Geografi & Pembangunan", stimulus: "Pelabuhan Sri Bintan Pura di Tanjungpinang melayani penyeberangan feri antarpulau menuju Batam, Karimun, Lingga, hingga Singapura.", questions: ["Apa nama pelabuhan feri di Tanjungpinang?", "Sebutkan tiga tujuan pelayaran dari pelabuhan tersebut!"] },
+        { topic: "TEATER TRADISI", cat: "Sejarah & Budaya Melayu", stimulus: "Teater Makyong dari Kabupaten Bintan dan Batam merupakan seni pertunjukan tradisional yang memadukan unsur tarian, nyanyian, dan dialog cerita rakyat.", questions: ["Dari daerah mana asal seni teater Makyong?", "Tiga unsur seni apa saja yang dipadukan dalam pertunjukan Makyong?"] },
+        { topic: "KULINER KHAS", cat: "Kuliner & Tradisi Kepri", stimulus: "Kue Batang Buruk khas Kepulauan Riau berbentuk silinder kecil yang bagian luar dan dalamnya ditaburi bubuk kacang hijau sangrai yang manis.", questions: ["Bagaimana bentuk Kue Batang Buruk?", "Bubuk kacang apa yang ditaburkan pada kue tersebut?"] },
+        { topic: "WISATA ALAM", cat: "Wisata & Alam Kepri", stimulus: "Gurun Pasir Busung di Pulau Bintan dulunya adalah bekas lokasi penambangan bauksit yang kini berubah menjadi objek wisata bukit pasir putih dan telaga biru.", questions: ["Di pulau mana letak Gurun Pasir Busung?", "Bekas lokasi kegiatan apakah tempat wisata tersebut sebelumnya?"] },
+        { topic: "GEOGRAFI WILAYAH", cat: "Geografi & Wilayah", stimulus: "Gunung Daik yang memiliki tiga puncak bercabang merupakan gunung tertinggi di Provinsi Kepulauan Riau yang terletak di Pulau Lingga.", questions: ["Apa nama gunung tertinggi di Provinsi Kepulauan Riau?", "Berapa jumlah puncak bercabang yang dimiliki Gunung Daik?"] },
+        { topic: "PERMAINAN RAKYAT", cat: "Sejarah & Budaya Melayu", stimulus: "Gasing Melayu dari Kepulauan Riau terbuat dari kayu keras seperti kayu bakau atau meranti yang dimainkan dengan melilitkan tali pada kepalanya.", questions: ["Sebutkan dua jenis kayu yang digunakan untuk membuat gasing Melayu!", "Bagaimana cara memutar gasing tersebut?"] },
+        { topic: "KULINER KHAS", cat: "Kuliner & Tradisi Kepri", stimulus: "Mie Tarempa berasal dari Kabupaten Kepulauan Anambas dan terkenal dengan cita rasa pedas manis serta taburan suwiran ikan tongkol.", questions: ["Dari kabupaten mana Mie Tarempa berasal?", "Suwiran ikan apa yang menjadi ciri khas Mie Tarempa?"] },
+        { topic: "SEJARAH NASIONAL", cat: "Sejarah & Budaya Melayu", stimulus: "Bahasa Melayu Riau yang dikembangkan oleh Raja Ali Haji di Pulau Penyengat ditetapkan sebagai cikal bakal Bahasa Indonesia dalam Sumpah Pemuda 1928.", questions: ["Siapa tokoh yang mengembangkan tata bahasa Melayu Riau di Pulau Penyengat?", "Pada peristiwa sejarah apa bahasa tersebut menjadi cikal bakal Bahasa Indonesia?"] },
+        { topic: "WISATA SEJARAH", cat: "Wisata & Alam Kepri", stimulus: "Vihara Ksitigarbha Bodhisattva di Tanjungpinang dikenal sebagai Vihara Seribu Patung karena memiliki ratusan patung wajah manusia dengan ekspresi berbeda.", questions: ["Di kota mana Vihara Seribu Patung berada?", "Mengapa vihara tersebut dijuluki Vihara Seribu Patung?"] },
+        { topic: "KEHIDUPAN PESISIR", cat: "Ekonomi & Sumber Daya", stimulus: "Sebagian masyarakat pesisir di Pulau Buluh dan Belakang Padang tinggal di rumah panggung kayu yang dibangun di atas permukaan air laut.", questions: ["Di daerah mana masyarakat tinggal di rumah panggung atas laut tersebut?", "Terbuat dari bahan apakah rumah panggung itu dibangun?"] },
+        { topic: "KULINER KHAS", cat: "Kuliner & Tradisi Kepri", stimulus: "Kernas adalah camilan khas Natuna berbentuk pipih yang terbuat dari campuran ikan tongkol dan butiran sagu kasar lalu digoreng renyah.", questions: ["Dari kabupaten mana camilan kernas berasal?", "Sebutkan dua bahan utama pembuat kernas!"] },
+        { topic: "IKON KOTA", cat: "Geografi & Pembangunan", stimulus: "Tugu Pensil di tepi laut Kota Tanjungpinang dibangun sebagai simbol pemberantasan buta huruf di wilayah Kepulauan Riau.", questions: ["Di mana letak Tugu Pensil?", "Simbol dari gerakan apakah pembangunan Tugu Pensil tersebut?"] },
+        { topic: "SENI KERAJINAN", cat: "Sejarah & Budaya Melayu", stimulus: "Kain Tudung Manto adalah kerajinan sulaman benang emas atau perak khas Daik Lingga yang digunakan perempuan Melayu sebagai penutup kepala saat upacara adat.", questions: ["Dari daerah mana asal kerajinan Kain Tudung Manto?", "Benang jenis apa yang digunakan untuk menyulam kain tersebut?"] },
+        { topic: "WISATA ALAM", cat: "Wisata & Alam Kepri", stimulus: "Alif Stone Park di Kabupaten Natuna merupakan taman wisata tepi laut yang dipenuhi gugusan batu granit raksasa berusia jutaan tahun.", questions: ["Di kabupaten mana Alif Stone Park berada?", "Apa daya tarik utama yang memenuhi tepi laut taman wisata tersebut?"] },
+        { topic: "FLORA PESISIR", cat: "Wisata & Alam Kepri", stimulus: "Hutan mangrove di kawasan Sungai Sebong Pulau Bintan menjadi habitat bagi kunang-kunang yang memancarkan cahaya indah pada malam hari.", questions: ["Di kawasan mana hutan mangrove tersebut berada?", "Serangga bercahaya apa yang hidup di hutan mangrove itu?"] },
+        { topic: "KULINER KHAS", cat: "Kuliner & Tradisi Kepri", stimulus: "Lempeng sagu adalah makanan tradisional masyarakat Lingga dan Anambas yang dipanggang di atas wajan datar dan dimakan bersama gulai ikan.", questions: ["Masyarakat daerah mana yang biasa membuat lempeng sagu?", "Dengan lauk apa lempeng sagu biasa dimakan?"] },
+        { topic: "TRADISI LISAN", cat: "Sejarah & Budaya Melayu", stimulus: "Tradisi berbalas pantun selalu mengawali acara prosesi peminangan dan pernikahan adat Melayu di Kepulauan Riau sebelum rombongan pengantin masuk ke rumah.", questions: ["Tradisi lisan apa yang selalu mengawali acara pernikahan adat Melayu?", "Kapan pantun tersebut dibacakan dalam prosesi?"] },
+        { topic: "KEGIATAN SEKOLAH KEPRI", cat: "Pendidikan & Sekolah Kepri", stimulus: "Setiap hari Jumat, siswa SMP di Tanjungpinang dan Batam diwajibkan mengenakan pakaian kurung Melayu lengkap dengan tanjak bagi laki-laki.", questions: ["Pada hari apa siswa SMP memakai pakaian kurung Melayu?", "Perlengkapan kepala apa yang dipakai oleh siswa laki-laki?"] },
+        { topic: "WISATA PULAU", cat: "Wisata & Alam Kepri", stimulus: "Pulau Abang di bagian selatan Kota Batam terkenal sebagai destinasi wisata menyelam karena memiliki terumbu karang warna-warni dan ikan badut.", questions: ["Di bagian mana Kota Batam letak Pulau Abang?", "Kegiatan wisata air apa yang terkenal di Pulau Abang?"] },
+        { topic: "KULINER KHAS", cat: "Kuliner & Tradisi Kepri", stimulus: "Asam pedas ikan sembilang adalah hidangan berkuah merah segar tanpa santan yang sangat digemari masyarakat pesisir Kepulauan Riau.", questions: ["Ikan apa yang digunakan dalam hidangan asam pedas tersebut?", "Apakah kuah asam pedas menggunakan santan?"] },
+        { topic: "SEJARAH KERAJAAN", cat: "Sejarah & Budaya Melayu", stimulus: "Benteng Bukit Kursi di Pulau Penyengat dibangun pada abad ke-18 sebagai pertahanan militer untuk menjaga perairan ibu kota kerajaan dari serangan musuh.", questions: ["Di pulau mana Benteng Bukit Kursi dibangun?", "Pada abad ke berapa benteng tersebut didirikan?"] },
+        { topic: "WISATA BAHARI", cat: "Wisata & Alam Kepri", stimulus: "Pulau Bawah di Kepulauan Anambas terdiri dari gugusan pulau kecil yang mengelilingi laguna berair jernih berwarna biru kehijauan.", questions: ["Di kabupaten mana letak Pulau Bawah?", "Bagaimana warna air laguna yang dikelilingi gugusan pulau tersebut?"] },
+        { topic: "SENI TARI", cat: "Sejarah & Budaya Melayu", stimulus: "Tari Zapin Penyengat memiliki gerakan kaki yang lincah mengikuti irama petikan alat musik gambus dan tabuhan marwas.", questions: ["Bagian tubuh mana yang paling dominan bergerak lincah dalam Tari Zapin?", "Sebutkan dua alat musik pengiring Tari Zapin!"] },
+        { topic: "EKONOMI MARITIM", cat: "Ekonomi & Sumber Daya", stimulus: "Kota Batam memiliki banyak kawasan industri galangan kapal yang memproduksi serta memperbaiki kapal-kapal kargo berukuran besar.", questions: ["Industri maritim apa yang banyak berkembang di Kota Batam?", "Jenis kapal apa yang diproduksi dan diperbaiki di sana?"] },
+        { topic: "KULINER KHAS", cat: "Kuliner & Tradisi Kepri", stimulus: "Luti gendang adalah roti goreng khas Kepulauan Riau berbentuk lonjong yang berisi abon ikan tongkol berbumbu rempah gurih.", questions: ["Bagaimana bentuk kue luti gendang?", "Apa isi di dalam roti goreng luti gendang?"] },
+        { topic: "GEOGRAFI PERBATASAN", cat: "Geografi & Wilayah", stimulus: "Dari pesisir utara Kota Batam dan Tanjung Balai Karimun, gedung-gedung pencakar langit negara Singapura dapat terlihat jelas saat cuaca cerah.", questions: ["Negara tetangga mana yang terlihat dari pesisir utara Batam dan Karimun?", "Pada kondisi cuaca seperti apa gedung negara tersebut terlihat jelas?"] },
+        { topic: "TRADISI MARITIM", cat: "Sejarah & Budaya Melayu", stimulus: "Lomba sampan layar merupakan olahraga tradisional masyarakat pesisir Kepulauan Riau yang mengandalkan kekuatan angin laut untuk melaju.", questions: ["Olahraga tradisional apa yang disebutkan dalam teks?", "Tenaga alam apa yang diandalkan agar sampan layar dapat melaju?"] },
+        { topic: "KULINER KHAS", cat: "Kuliner & Tradisi Kepri", stimulus: "Sup ikan Batam disajikan dalam mangkuk berisi potongan daging ikan segar, sawi asin, tomat hijau, dan taburan bawang goreng.", questions: ["Sebutkan tiga bahan isian yang ada dalam semangkuk sup ikan Batam!", "Taburan apa yang ditambahkan di atas sup ikan tersebut?"] },
+        { topic: "SEJARAH PULAU", cat: "Sejarah & Budaya Melayu", stimulus: "Pulau Galang di Kota Batam pernah menjadi tempat pengungsian ratusan ribu warga Vietnam pada tahun 1979 hingga 1996 di bawah pengawasan PBB.", questions: ["Warga dari negara mana yang pernah mengungsi di Pulau Galang?", "Pada rentang tahun berapa tempat pengungsian tersebut beroperasi?"] },
+        { topic: "KEHIDUPAN MASYARAKAT", cat: "Ekonomi & Sumber Daya", stimulus: "Nelayan di Desa Pengudang Kabupaten Bintan menggunakan kelong, yaitu rumah jaring bertiang kayu di tengah laut, untuk menangkap ikan bilis.", questions: ["Apa nama alat tangkap bertiang kayu di tengah laut yang digunakan nelayan?", "Ikan kecil jenis apa yang biasa ditangkap menggunakan kelong?"] },
+        { topic: "KEGIATAN SEKOLAH KEPRI", cat: "Pendidikan & Sekolah Kepri", stimulus: "Siswa SMP di Kepulauan Riau mempelajari mata pelajaran muatan lokal Budaya Melayu Riau untuk melestarikan tulisan Arab Melayu dan pantun.", questions: ["Apa nama mata pelajaran muatan lokal yang dipelajari siswa SMP di Kepri?", "Sebutkan dua hal yang dilestarikan melalui pelajaran tersebut!"] }
+      ],
+
+      // =========================================================================
+      // BINTANG 2 (★★): 50 SOAL - HUBUNGAN SEBAB-AKIBAT, URUTAN & PROSES KEPRI
+      // =========================================================================
+      2: [
+        { topic: "WISATA & BUDAYA", cat: "Sejarah & Budaya Melayu", stimulus: "Untuk menyeberang dari Pelabuhan Punggur Kota Batam menuju Pelabuhan Tanjung Uban di Pulau Bintan, penumpang dapat menaiki kapal cepat selama 15 menit atau kapal roro jika membawa kendaraan.", questions: ["Berapa lama waktu tempuh menggunakan kapal cepat dari Punggur ke Tanjung Uban?", "Kapan penumpang sebaiknya memilih menggunakan kapal roro?"] },
+        { topic: "KULINER & PENGOLAHAN", cat: "Kuliner & Tradisi Kepri", stimulus: "Sebelum dimasak menjadi gulai siput gonggong, cangkang siput harus direndam dalam air garam selama satu jam agar pasir dan lumpur di dalamnya keluar bersih.", questions: ["Mengapa siput gonggong harus direndam dalam air garam terlebih dahulu?", "Berapa lama proses perendaman tersebut dilakukan?"] },
+        { topic: "EKONOMI & INDUSTRI", cat: "Ekonomi & Sumber Daya", stimulus: "Letak Kota Batam yang berada tepat di jalur pelayaran internasional Selat Malaka menjadikannya pusat industri manufaktur dan perdagangan bebas terkemuka di Indonesia.", questions: ["Di jalur pelayaran internasional mana letak Kota Batam?", "Apa dampak letak strategis tersebut bagi perekonomian Kota Batam?"] },
+        { topic: "SEJARAH & SASTRA", cat: "Sejarah & Budaya Melayu", stimulus: "Karya Gurindam Dua Belas karya Raja Ali Haji dipahat pada dinding-dinding kompleks makam di Pulau Penyengat agar setiap pengunjung dapat membaca nasihat moralnya.", questions: ["Di mana bait-bait Gurindam Dua Belas dipahatkan?", "Apa tujuan utama pemahatan karya sastra tersebut di kompleks makam?"] },
+        { topic: "LINGKUNGAN PESISIR", cat: "Wisata & Alam Kepri", stimulus: "Penanaman kembali hutan bakau di pesisir Pulau Dompak Tanjungpinang berhasil menahan gelombang pasang sekaligus menjadi tempat bertelur kepiting bakau.", questions: ["Di pulau mana kegiatan penanaman bakau tersebut dilakukan?", "Sebutkan dua manfaat ekologis dari penanaman kembali hutan bakau!"] },
+        { topic: "TRADISI ADAT", cat: "Sejarah & Budaya Melayu", stimulus: "Dalam upacara Tepuk Tepung Tawar di Kepulauan Riau, pemuka adat memercikkan air mawar dan menaburkan beras kunyit kepada pengantin sebagai doa keselamatan dan keberkahan.", questions: ["Dua bahan apa yang dipercikkan dan ditaburkan oleh pemuka adat?", "Apa makna simbolis dari prosesi Tepuk Tepung Tawar tersebut?"] },
+        { topic: "CUACA & PELAYARAN", cat: "Geografi & Wilayah", stimulus: "Saat musim angin utara tiba pada bulan Desember hingga Februari, gelombang laut di perairan Natuna dan Anambas meningkat tinggi sehingga kapal nelayan kecil menunda melaut.", questions: ["Pada bulan apa musim angin utara biasa terjadi di Kepri?", "Mengapa nelayan kecil menunda melaut pada musim tersebut?"] },
+        { topic: "KULINER KHAS", cat: "Kuliner & Tradisi Kepri", stimulus: "Untuk membuat kue bangkit khas Melayu yang renyah dan lumer di mulut, tepung sagu harus disangrai bersama daun pandan terlebih dahulu sebelum dicampur santan dan gula.", questions: ["Apa fungsi menyangrai tepung sagu bersama daun pandan?", "Bahan cair apa yang dicampurkan setelah tepung sagu disangrai?"] },
+        { topic: "TRANSPORTASI PULAU", cat: "Geografi & Pembangunan", stimulus: "Pembangunan Jembatan Dompak di Tanjungpinang mempermudah akses masyarakat dari pusat kota menuju pusat perkantoran pemerintahan Provinsi Kepulauan Riau tanpa perlu memutar jauh.", questions: ["Dua wilayah mana yang dihubungkan oleh Jembatan Dompak?", "Apa manfaat langsung jembatan tersebut bagi mobilitas masyarakat?"] },
+        { topic: "EKONOMI MARITIM", cat: "Ekonomi & Sumber Daya", stimulus: "Ikan bilis hasil tangkapan kelong di Pulau Bintan langsung direbus di atas pondok laut dengan air garam lalu dijemur di bawah terik matahari agar awet saat diekspor.", questions: ["Mengapa ikan bilis langsung direbus di atas kelong setelah ditangkap?", "Bagaimana proses pengeringan ikan bilis sebelum diekspor?"] },
+        { topic: "BUDAYA TULISAN", cat: "Sejarah & Budaya Melayu", stimulus: "Pada masa Kesultanan Riau-Lingga, percetakan buku di Pulau Penyengat bernama Mathba'at al-Riyauwiyah aktif menerbitkan buku ilmu pengetahuan dan sastra beraksara Arab Melayu.", questions: ["Apa nama percetakan buku yang pernah berdiri di Pulau Penyengat?", "Aksara apa yang digunakan dalam buku-buku terbitan percetakan tersebut?"] },
+        { topic: "KONSERVASI ALAM", cat: "Wisata & Alam Kepri", stimulus: "Masyarakat Pulau Mapur Kabupaten Bintan membentuk kelompok pengawas terumbu karang untuk melarang pengeboman ikan agar keindahan bawah laut tetap terjaga.", questions: ["Apa tujuan pembentukan kelompok pengawas terumbu karang di Pulau Mapur?", "Tindakan merusak apa yang dilarang oleh kelompok tersebut?"] },
+        { topic: "PERBANDINGAN PULAU", cat: "Geografi & Wilayah", stimulus: "Meskipun luas wilayah daratan Provinsi Kepulauan Riau hanya sekitar empat persen, sembilan puluh enam persen wilayahnya berupa lautan yang menuntut armada transportasi laut yang kuat.", questions: ["Berapa perbandingan luas daratan dan lautan di Provinsi Kepulauan Riau?", "Mengapa armada transportasi laut sangat vital bagi provinsi ini?"] },
+        { topic: "KULINER KHAS", cat: "Kuliner & Tradisi Kepri", stimulus: "Beda halnya dengan pempek Palembang yang memakai cuka hitam, pempek khas Tanjungpinang sering disajikan dengan kuah kacang atau saus cabai merah manis.", questions: ["Apa persamaan topik makanan yang dibandingkan dalam teks?", "Bagaimana perbedaan kuah pempek Tanjungpinang dibanding pempek Palembang?"] },
+        { topic: "SENI KERAJINAN", cat: "Sejarah & Budaya Melayu", stimulus: "Pengrajin anyaman pandan laut di Pulau Singkep menjemur daun pandan berduri hingga kering dan melenturkannya dengan alat bambu sebelum dianyam menjadi tikar bermotif.", questions: ["Apa langkah pertama yang dilakukan pengrajin terhadap daun pandan laut?", "Mengapa daun pandan perlu dilenturkan sebelum dianyam?"] },
+        { topic: "SEJARAH PERJUANGAN", cat: "Sejarah & Budaya Melayu", stimulus: "Sultan Mahmud Riayat Syah dari Kesultanan Lingga-Riau memimpin perlawanan maritim yang gigih melawan armada Belanda di perairan Selat Malaka pada akhir abad ke-18.", questions: ["Siapa nama sultan yang memimpin perlawanan maritim tersebut?", "Di perairan mana perlawanan terhadap armada Belanda itu berlangsung?"] },
+        { topic: "WISATA EDUKASI", cat: "Wisata & Alam Kepri", stimulus: "Museum Sultan Sulaiman Badrul Alamsyah di Kota Tanjungpinang menyimpan koleksi keramik kuno, naskah tulisan tangan Melayu, serta peralatan rumah tangga tempo dulu.", questions: ["Di kota mana museum tersebut berada?", "Sebutkan tiga jenis koleksi bersejarah yang tersimpan di dalamnya!"] },
+        { topic: "PERTANIAN PULAU", cat: "Ekonomi & Sumber Daya", stimulus: "Karena sebagian besar tanah di Pulau Batam dan Bintan mengandung unsur bauksit yang kurang gembur, petani setempat menerapkan sistem hidroponik untuk menanam sayuran hijau.", questions: ["Apa kendala kondisi tanah di sebagian Pulau Batam dan Bintan?", "Solusi teknologi pertanian apa yang digunakan petani setempat?"] },
+        { topic: "TRADISI RAMADAN", cat: "Sejarah & Budaya Melayu", stimulus: "Tradisi Lampu Colok atau Pintu Gerbang Likuran di Kabupaten Lingga dan Karimun dilaksanakan pada malam ke-27 Ramadan dengan menyalakan ribuan pelita minyak tanah di sepanjang jalan.", questions: ["Pada malam ke berapa Ramadan tradisi Lampu Colok dilaksanakan?", "Bahan bakar apa yang digunakan pada ribuan pelita tersebut?"] },
+        { topic: "KEHIDUPAN SEKOLAH", cat: "Pendidikan & Sekolah Kepri", stimulus: "Sebelum mengikuti lomba membaca Gurindam Dua Belas antar-SMP se-Kepri, peserta wajib memahami makna setiap bait agar dapat membawakannya dengan intonasi yang tepat.", questions: ["Lomba apa yang diikuti oleh siswa SMP se-Kepri tersebut?", "Mengapa peserta wajib memahami makna setiap bait gurindam?"] },
+        { topic: "KULINER KHAS", cat: "Kuliner & Tradisi Kepri", stimulus: "Air Dohot adalah minuman segar khas Pulau Penyengat yang dibuat dari rebusan buah dohot kering, lengkeng, kurma, kismis, dan gula batu yang berkhasiat menghangatkan badan.", questions: ["Dari pulau mana asal minuman Air Dohot?", "Sebutkan tiga bahan buah-buahan kering yang direbus dalam minuman ini!"] },
+        { topic: "GEOPARK NASIONAL", cat: "Wisata & Alam Kepri", stimulus: "Geopark Nasional Natuna ditetapkan pemerintah karena memiliki formasi batuan granit purba dan batuan dasar samudra yang tersingkap di daratan akibat pergerakan lempeng bumi.", questions: ["Apa penyebab batuan dasar samudra dapat tersingkap di daratan Natuna?", "Status kawasan lindung apa yang diberikan pemerintah untuk wilayah tersebut?"] },
+        { topic: "TRANSPORTASI UDARA", cat: "Geografi & Pembangunan", stimulus: "Bandara Internasional Hang Nadim di Batam memiliki salah satu landasan pacu terpanjang di Indonesia sehingga mampu didarati pesawat berbadan lebar untuk penerbangan jarak jauh.", questions: ["Apa nama bandara internasional di Kota Batam?", "Apa keunggulan landasan pacu bandara tersebut?"] },
+        { topic: "KULINER KHAS", cat: "Kuliner & Tradisi Kepri", stimulus: "Ikan asam pedas Melayu akan terasa lebih harum dan tidak amis apabila dimasak menggunakan tambahan daun kesum serta bunga kecombrang segar.", questions: ["Dua bahan tumbuhan apa yang ditambahkan agar masakan tidak amis?", "Bagaimana perubahan aroma masakan setelah diberi tambahan bahan tersebut?"] },
+        { topic: "EKONOMI KREATIF", cat: "Ekonomi & Sumber Daya", stimulus: "Cangkang siput gonggong yang biasanya dibuang setelah dimakan kini dimanfaatkan oleh perajin Tanjungpinang menjadi bros, gantungan kunci, dan hiasan lampu meja bernilai jual tinggi.", questions: ["Limbah laut apa yang dimanfaatkan oleh perajin Tanjungpinang?", "Sebutkan tiga produk kerajinan yang dihasilkan dari cangkang tersebut!"] },
+        { topic: "PERBANDINGAN BUSANA", cat: "Sejarah & Budaya Melayu", stimulus: "Baju Kurung Cekak Musang memiliki kerah tegak dengan tiga hingga lima kancing, sedangkan Baju Kurung Teluk Belanga berkerah bundar rata tanpa leher tegak.", questions: ["Berapa jumlah kancing pada Baju Kurung Cekak Musang?", "Apa perbedaan bentuk kerah antara kedua jenis baju kurung tersebut?"] },
+        { topic: "KONSERVASI PENYU", cat: "Wisata & Alam Kepri", stimulus: "Petugas konservasi di Pulau Durai Kabupaten Karimun memindahkan telur penyu dari bibir pantai ke bak penetasan semi-alami agar terhindar dari predator biawak dan pasang air laut.", questions: ["Di pulau mana kegiatan konservasi penyu tersebut dilakukan?", "Sebutkan dua ancaman terhadap telur penyu jika dibiarkan di bibir pantai!"] },
+        { topic: "SEJARAH KOTA", cat: "Sejarah & Budaya Melayu", stimulus: "Kota Tanjung Balai Karimun berkembang pesat sebagai kota pelabuhan transit karena letaknya yang strategis di pintu masuk selatan Selat Malaka.", questions: ["Apa peran utama Kota Tanjung Balai Karimun dalam jalur pelayaran?", "Di bagian mana Selat Malaka kota tersebut terletak?"] },
+        { topic: "TRADISI PERKAWINAN", cat: "Sejarah & Budaya Melayu", stimulus: "Dalam adat pernikahan Melayu Kepri, pengantin laki-laki harus melewati 'palang pintu' berupa adu pantun dan silat sebelum diperbolehkan duduk bersanding di pelaminan.", questions: ["Dua rintangan seni apa yang harus dilewati pengantin laki-laki?", "Apa tujuan melewati prosesi palang pintu tersebut?"] },
+        { topic: "WISATA ALAM", cat: "Wisata & Alam Kepri", stimulus: "Air Terjun Temurun di Pulau Siantan Kepulauan Anambas memiliki tujuh tingkatan aliran air tawar yang mengalir langsung menghadap ke arah teluk laut.", questions: ["Berapa jumlah tingkatan yang dimiliki Air Terjun Temurun?", "Ke arah mana aliran air terjun tersebut bermuara?"] },
+        { topic: "KULINER KHAS", cat: "Kuliner & Tradisi Kepri", stimulus: "Teripang atau timun laut hasil tangkapan nelayan Natuna harus dikeringkan dan diasapi selama beberapa hari agar tahan disimpan berbulan-bulan sebelum dijual ke luar daerah.", questions: ["Dua proses pengawetan apa yang dilakukan pada teripang Natuna?", "Mengapa teripang perlu diawetkan sebelum dijual ke luar daerah?"] },
+        { topic: "KEGIATAN SEKOLAH", cat: "Pendidikan & Sekolah Kepri", stimulus: "Saat mengikuti karyawisata sejarah ke Pulau Penyengat, siswa diwajibkan berpakaian sopan dan menjaga kebersihan di sekitar situs makam serta masjid bersejarah.", questions: ["Ke pulau mana tujuan karyawisata sejarah siswa tersebut?", "Sebutkan dua aturan yang wajib dipatuhi siswa selama berada di sana!"] },
+        { topic: "EKOSISTEM LAUT", cat: "Wisata & Alam Kepri", stimulus: "Padang lamun yang tumbuh subur di perairan dangkal Pulau Bintan menjadi sumber makanan utama bagi dugong atau duyung yang kini populasinya dilindungi.", questions: ["Tumbuhan laut apa yang menjadi makanan utama dugong?", "Di perairan pulau mana padang lamun tersebut tumbuh subur?"] },
+        { topic: "SENI MUSIK", cat: "Sejarah & Budaya Melayu", stimulus: "Musik Ghazal Melayu yang berkembang di Kepulauan Riau memadukan alat musik harmonium, gambus, biola, dan tabla untuk mengiringi syair-syair nasihat.", questions: ["Sebutkan tiga alat musik yang digunakan dalam pertunjukan Musik Ghazal!", "Jenis syair apa yang diiringi oleh musik tersebut?"] },
+        { topic: "GEOGRAFI WILAYAH", cat: "Geografi & Wilayah", stimulus: "Garis khatulistiwa melintasi wilayah Kabupaten Lingga tepat di Desa Tanjung Teludas sehingga wilayah ini memiliki iklim tropis dengan penyinaran matahari sepanjang tahun.", questions: ["Garis imajiner bumi apa yang melintasi Desa Tanjung Teludas di Lingga?", "Bagaimana kondisi iklim di wilayah yang dilintasi garis tersebut?"] },
+        { topic: "KULINER KHAS", cat: "Kuliner & Tradisi Kepri", stimulus: "Kue Deram-Deram khas Pulau Penyengat dibuat dari campuran tepung beras dan gula merah yang dicetak seperti cincin kecil lalu digoreng hingga berwarna cokelat keemasan.", questions: ["Dua bahan utama apa yang digunakan untuk membuat Kue Deram-Deram?", "Seperti benda apakah bentuk cetakan kue tradisional tersebut?"] },
+        { topic: "INFRASTRUKTUR AIR", cat: "Geografi & Pembangunan", stimulus: "Karena Kota Batam tidak memiliki sungai besar alami, kebutuhan air bersih penduduk dipenuhi dari beberapa waduk tadah hujan seperti Waduk Duriangkang dan Sei Harapan.", questions: ["Mengapa Kota Batam mengandalkan waduk tadah hujan untuk air bersih?", "Sebutkan dua nama waduk yang ada di Kota Batam!"] },
+        { topic: "PERBANDINGAN TRANSPORTASI", cat: "Geografi & Pembangunan", stimulus: "Perjalanan dari Tanjungpinang ke Pulau Penyengat hanya memakan waktu sekitar 10 menit menggunakan pompong, yaitu perahu kayu bermotor tradisional yang menjadi angkutan utama warga.", questions: ["Apa sebutan untuk perahu kayu bermotor tradisional di Tanjungpinang?", "Berapa lama waktu penyeberangan dari Tanjungpinang ke Pulau Penyengat?"] },
+        { topic: "BUDAYA MARITIM", cat: "Sejarah & Budaya Melayu", stimulus: "Sebelum melaut mencari ikan di perairan lepas, nelayan Melayu tradisional sering membaca arah angin dan gugusan bintang di langit sebagai penunjuk arah pulang.", questions: ["Dua tanda alam apa yang diamati nelayan tradisional sebelum dan saat melaut?", "Apa fungsi tanda-tanda alam tersebut bagi nelayan?"] },
+        { topic: "KULINER KHAS", cat: "Kuliner & Tradisi Kepri", stimulus: "Sambal belacan khas Kepulauan Riau dibuat dengan mengulek cabai merah, terasi bakar, garam, dan perasan air jeruk kasturi hingga harum segar.", questions: ["Jenis jeruk apa yang diperas ke dalam sambal belacan Kepri?", "Bagaimana cara mengolah terasi sebelum diulek bersama cabai?"] },
+        { topic: "EKONOMI PARIWISATA", cat: "Ekonomi & Sumber Daya", stimulus: "Kawasan wisata terpadu Lagoi di bagian utara Pulau Bintan menarik banyak wisatawan mancanegara karena menawarkan resor tepi pantai, lapangan golf, dan danau buatan.", questions: ["Di bagian mana Pulau Bintan letak kawasan wisata Lagoi?", "Sebutkan dua fasilitas wisata yang tersedia di kawasan Lagoi!"] },
+        { topic: "SEJARAH PENDIDIKAN", cat: "Sejarah & Budaya Melayu", stimulus: "Perkumpulan Rusydiyah Klub yang didirikan para cendekiawan Pulau Penyengat pada akhir abad ke-19 berperan penting menerbitkan surat kabar dan buku bacaan masyarakat.", questions: ["Apa nama perkumpulan cendekiawan yang berdiri di Pulau Penyengat?", "Apa kontribusi utama perkumpulan tersebut bagi literasi masyarakat?"] },
+        { topic: "PERMAINAN TRADISIONAL", cat: "Sejarah & Budaya Melayu", stimulus: "Permainan congkak Melayu dimainkan oleh dua orang menggunakan papan kayu berlubang dan biji kerang atau biji saga untuk melatih ketelitian berhitung.", questions: ["Berapa orang yang bermain dalam satu papan congkak?", "Kemampuan apa yang dilatih melalui permainan congkak?"] },
+        { topic: "FLORA KHAS", cat: "Wisata & Alam Kepri", stimulus: "Buah lakum yang tumbuh liar di semak pesisir Kepulauan Riau memiliki rasa asam segar sehingga sering dimanfaatkan warga sebagai pengganti asam jawa dalam masakan gulai ikan.", questions: ["Di mana tumbuhan buah lakum biasa tumbuh liar?", "Sebagai pengganti bahan dapur apakah buah lakum dimanfaatkan warga?"] },
+        { topic: "KEGIATAN SEKOLAH", cat: "Pendidikan & Sekolah Kepri", stimulus: "Dalam lomba perahu jong mini antar-pelajar di Bintan, setiap peserta merakit perahu layar kayu tanpa mesin yang keseimbangannya diatur oleh berat batu pemberat di bagian samping.", questions: ["Bagaimana cara kerja perahu jong mini sehingga bisa melaju tanpa mesin?", "Benda apa yang mengatur keseimbangan perahu agar tidak terbalik?"] },
+        { topic: "KULINER KHAS", cat: "Kuliner & Tradisi Kepri", stimulus: "Bubur pedas khas Melayu Kepulauan Riau dimasak dari beras sangrai tumbuk yang dicampur puluhan jenis dedaunan rempah seperti daun kesum, daun kunyit, dan pakis.", questions: ["Bagaimana pengolahan beras sebelum dimasak menjadi bubur pedas?", "Sebutkan dua jenis dedaunan yang dicampurkan ke dalam bubur pedas!"] },
+        { topic: "PERBANDINGAN WILAYAH", cat: "Geografi & Wilayah", stimulus: "Kabupaten Natuna dan Kepulauan Anambas berada jauh di bagian utara Laut Natuna Utara sehingga transportasi antarpulau sangat bergantung pada jadwal kapal perintis dan pesawat perintis.", questions: ["Di perairan mana letak Kabupaten Natuna dan Anambas?", "Dua moda transportasi perintis apa yang sangat diandalkan warga di sana?"] },
+        { topic: "SENI UKIR", cat: "Sejarah & Budaya Melayu", stimulus: "Rumah adat Melayu Limas Potong di Kepulauan Riau memiliki ukiran kayu bermotif pucuk rebung pada bagian cucuran atap sebagai lambang kesuburan dan harapan yang terus tumbuh.", questions: ["Apa nama rumah adat Melayu yang disebutkan dalam teks?", "Apa makna simbolis dari motif ukiran pucuk rebung?"] },
+        { topic: "KULINER KHAS", cat: "Kuliner & Tradisi Kepri", stimulus: "Minyak makan yang digunakan untuk menggoreng kerupuk atom khas Tanjungpinang harus dalam suhu panas merata agar adonan ikan tenggiri mengembang renyah dan tidak menyerap banyak minyak.", questions: ["Ikan apa yang menjadi bahan dasar kerupuk atom Tanjungpinang?", "Mengapa suhu minyak goreng harus panas merata saat menggoreng kerupuk atom?"] },
+        { topic: "EKOSISTEM PESISIR", cat: "Wisata & Alam Kepri", stimulus: "Rusa sambar dan kera ekor panjang masih dapat dijumpai hidup bebas di kawasan hutan lindung Taman Buru Pulau Rempang yang berhutan lebat.", questions: ["Dua hewan mamalia apa yang hidup di hutan lindung Pulau Rempang?", "Bagaimana kondisi hutan di kawasan Taman Buru Pulau Rempang?"] }
+      ],
+
+      // =========================================================================
+      // BINTANG 3 (★★★): 50 SOAL HOTS - INFERENSI, LOGIKA & ANALISIS KRITIS KEPRI
+      // =========================================================================
+      3: [
+        { topic: "INFERENSI SEJARAH", cat: "Sejarah & Budaya Melayu", stimulus: "Di Pulau Penyengat yang luasnya hanya sekitar dua kilometer persegi, terdapat kompleks istana, benteng pertahanan, masjid berarsitektur megah, serta makam para pujangga dan sultan.", questions: ["Bagaimana ukuran luas wilayah Pulau Penyengat berdasarkan teks?", "Kesimpulan sejarah apa yang dapat ditarik mengenai peran Pulau Penyengat pada masa lampau?"] },
+        { topic: "LOGIKA GEOGRAFI", cat: "Geografi & Wilayah", stimulus: "Semua kabupaten/kota di Provinsi Kepulauan Riau memiliki wilayah perairan laut. Kota Batam adalah bagian dari Provinsi Kepulauan Riau, sedangkan Kota Pekanbaru berada di Provinsi Riau daratan.", questions: ["Apakah Kota Batam pasti memiliki wilayah perairan laut? Jelaskan alasannya!", "Mengapa aturan tersebut tidak otomatis berlaku bagi Kota Pekanbaru?"] },
+        { topic: "ANALISIS LINGKUNGAN", cat: "Ekonomi & Sumber Daya", stimulus: "Penambangan pasir laut dan bauksit secara tidak terkendali di beberapa pulau kecil dapat meningkatkan pendapatan jangka pendek, tetapi merusak terumbu karang dan menurunkan hasil tangkapan nelayan tradisional.", questions: ["Apa dilema utama dari kegiatan penambangan di pulau-pulau kecil?", "Kelompok masyarakat mana yang paling dirugikan dalam jangka panjang dan mengapa?"] },
+        { topic: "INFERENSI SASTRA", cat: "Sejarah & Budaya Melayu", stimulus: "Salah satu bait Gurindam Dua Belas berbunyi: 'Barang siapa mengenal diri, maka telah mengenal akan Tuhan yang bahri.' Bait ini sering dijadikan pedoman karakter bagi pelajar di Kepulauan Riau.", questions: ["Apa pesan utama yang terkandung dalam kutipan gurindam tersebut?", "Mengapa nasihat dalam gurindam tetap relevan diajarkan kepada pelajar masa kini?"] },
+        { topic: "LOGIKA PELAYARAN", cat: "Geografi & Wilayah", stimulus: "Kapal feri dari Tanjungpinang menuju Lingga hanya berangkat pada pagi hari jika tinggi gelombang di bawah dua meter. Pagi ini pelabuhan tetap memberangkatkan kapal feri menuju Lingga.", questions: ["Kapan jadwal keberangkatan kapal feri menuju Lingga?", "Apa kesimpulan yang pasti benar mengenai tinggi gelombang laut pagi ini?"] },
+        { topic: "ANALISIS EKONOMI", cat: "Ekonomi & Sumber Daya", stimulus: "Meskipun Kepulauan Riau berada sangat dekat dengan negara Singapura dan Malaysia, sebagian besar kebutuhan beras dan sayur-mayur masih didatangkan dari Pulau Sumatera dan Pulau Jawa.", questions: ["Mengapa Kepulauan Riau masih mendatangkan beras dan sayur dari luar provinsi?", "Langkah inovatif apa yang bisa dilakukan warga Kepri untuk mengurangi ketergantungan pasokan pangan?"] },
+        { topic: "INFERENSI BUDAYA", cat: "Sejarah & Budaya Melayu", stimulus: "Dalam setiap acara resmi di Kepulauan Riau, tamu kehormatan selalu disambut dengan sekapur sirih dan pemasangan tanjak sebelum acara dimulai.", questions: ["Benda dan pakaian apa yang diberikan kepada tamu kehormatan saat penyambutan?", "Nilai budaya masyarakat Melayu apa yang tercermin dari tradisi penyambutan tersebut?"] },
+        { topic: "LOGIKA URUTAN PULAU", cat: "Geografi & Wilayah", stimulus: "Dalam rangkaian Jembatan Barelang, Pulau Rempang terletak di antara Pulau Batam dan Pulau Galang. Wisatawan yang berangkat dari pusat Kota Batam menuju Camp Vietnam di Pulau Galang harus melewati jembatan secara berurutan.", questions: ["Pulau mana yang pertama kali dilewati setelah meninggalkan Pulau Batam?", "Mengapa wisatawan dari Batam tidak bisa langsung menuju Pulau Galang tanpa melewati Pulau Rempang?"] },
+        { topic: "ANALISIS KONSERVASI", cat: "Wisata & Alam Kepri", stimulus: "Pembangunan resor wisata mewah di pesisir pantai Pulau Bintan membuka banyak lapangan kerja baru, namun pembukaan lahan yang terlalu dekat dengan pantai berpotensi menghilangkan habitat bertelur penyu.", questions: ["Apa dampak positif pembangunan resor wisata bagi warga sekitar?", "Solusi jalan tengah apa yang sebaiknya diterapkan agar pariwisata tetap maju tanpa memusnahkan penyu?"] },
+        { topic: "INFERENSI MARITIM", cat: "Ekonomi & Sumber Daya", stimulus: "Banyak kapal dagang raksasa dunia berlabuh sementara di perairan sekitar Nipah dan Karimun untuk mengisi bahan bakar serta mengganti awak kapal tanpa harus bersandar di dermaga daratan.", questions: ["Dua kegiatan apa yang dilakukan kapal-kapal dagang raksasa di perairan tersebut?", "Keuntungan geografis apa yang dimiliki perairan Karimun dan Nipah sehingga dipilih kapal besar?"] },
+        { topic: "LOGIKA SYARAT", cat: "Pendidikan & Sekolah Kepri", stimulus: "Semua peserta Festival Bahari Kepri yang mengikuti lomba dayung perahu naga wajib mahir berenang. Rian adalah siswa kelas 8 dari Tanjungpinang yang terdaftar sebagai pendayung dalam lomba tersebut.", questions: ["Apa syarat mutlak bagi peserta lomba dayung perahu naga?", "Kesimpulan logis apa yang dapat dipastikan tentang kemampuan Rian?"] },
+        { topic: "ANALISIS KULINER", cat: "Kuliner & Tradisi Kepri", stimulus: "Hampir seluruh makanan tradisional Kepulauan Riau seperti lakse, kernas, luti gendang, dan otak-otak menggunakan bahan dasar sagu dan ikan laut daripada tepung terigu dan daging sapi.", questions: ["Dua bahan pangan utama apa yang mendominasi kuliner khas Kepri?", "Mengapa kuliner tradisional Kepri sangat bergantung pada dua bahan tersebut?"] },
+        { topic: "INFERENSI SEJARAH", cat: "Sejarah & Budaya Melayu", stimulus: "Pada masa lalu, Kesultanan Riau-Lingga sering memindahkan pusat pemerintahannya antara Hulu Riau di Bintan, Daik di Lingga, dan Pulau Penyengat untuk memperkuat pertahanan dan jalur perdagangan.", questions: ["Sebutkan tiga lokasi yang pernah menjadi pusat pemerintahan Kesultanan Riau-Lingga!", "Mengapa kerajaan maritim pada masa lalu kerap memindahkan pusat pemerintahannya antarpulau?"] },
+        { topic: "LOGIKA PERBANDINGAN", cat: "Geografi & Wilayah", stimulus: "Pulau Natuna Besar lebih luas daripada Pulau Bintan, sedangkan Pulau Karimun lebih kecil daripada Pulau Bintan. Ketiganya merupakan pulau-pulau utama di Provinsi Kepulauan Riau.", questions: ["Pulau manakah yang memiliki wilayah daratan paling luas di antara ketiganya?", "Urutkan ketiga pulau tersebut dari yang paling kecil hingga paling luas!"] },
+        { topic: "ANALISIS ENERGI", cat: "Geografi & Pembangunan", stimulus: "Beberapa pulau terpencil di Kabupaten Kepulauan Anambas mulai menggunakan pembangkit listrik tenaga surya (PLTS) terpusat untuk menggantikan mesin diesel berbahan bakar solar.", questions: ["Sumber energi baru apa yang menggantikan mesin diesel di pulau terpencil Anambas?", "Mengapa penggunaan PLTS jauh lebih menguntungkan bagi pulau terpencil dibanding mendatangkan solar?"] },
+        { topic: "INFERENSI TRADISI", cat: "Sejarah & Budaya Melayu", stimulus: "Dalam pertunjukan Teater Makyong asli di Pulau Mantang Bintan, para pemain tidak menggunakan naskah tertulis yang dihafal kaku, melainkan berimprovisasi mengikuti alur cerita dan iringan musik.", questions: ["Bagaimana cara para pemain Teater Makyong menyampaikan dialog di atas panggung?", "Keterampilan tinggi apa yang harus dimiliki seorang pemain Makyong agar pertunjukan tetap menarik?"] },
+        { topic: "LOGIKA KLASIFIKASI", cat: "Kuliner & Tradisi Kepri", stimulus: "Di meja hidangan Melayu terdapat empat sajian: Air Dohot, Kue Bangkit, Teh Obeng, dan Kue Batang Buruk. Tuan rumah mengelompokkan sajian tersebut menjadi dua kategori yang seimbang.", questions: ["Sajian apa saja yang masuk ke kelompok minuman?", "Sajian apa saja yang masuk ke kelompok kue kering tradisional?"] },
+        { topic: "ANALISIS LINGKUNGAN", cat: "Wisata & Alam Kepri", stimulus: "Setiap akhir musim angin utara, banyak sampah plastik kiriman dari arus laut internasional terdampar di pantai timur Pulau Bintan dan Natuna meskipun warga setempat tidak membuangnya.", questions: ["Dari mana asal sampah plastik yang terdampar di pantai timur Bintan dan Natuna?", "Mengapa penanganan sampah pesisir di Kepri memerlukan kerja sama lintas negara?"] },
+        { topic: "INFERENSI BAHASA", cat: "Sejarah & Budaya Melayu", stimulus: "Masyarakat Kepulauan Riau mengenal kosakata unik dalam percakapan sehari-hari seperti 'belanjer' untuk mentraktir makan, 'awak' untuk menyebut kamu, dan 'tak ado' untuk menyatakan tidak ada.", questions: ["Apa arti kata 'belanjer' dan 'awak' dalam percakapan warga Kepri?", "Faktor sejarah dan budaya apa yang membuat kosakata Melayu Kepri memiliki kemiripan dengan bahasa di Semenanjung Malaya?"] },
+        { topic: "LOGIKA POSISI", cat: "Geografi & Wilayah", stimulus: "Jika kita menarik garis peta dari selatan ke utara di Provinsi Kepulauan Riau, Kabupaten Lingga berada di bagian paling selatan, diikuti Pulau Bintan di tengah, dan Kabupaten Natuna jauh di utara.", questions: ["Wilayah mana yang terletak di antara Lingga dan Natuna pada garis tersebut?", "Kabupaten mana yang letaknya paling dekat dengan garis khatulistiwa?"] },
+        { topic: "ANALISIS BUDAYA", cat: "Sejarah & Budaya Melayu", stimulus: "Bentuk lipatan tanjak Melayu tradisional memiliki nama dan aturan pemakaian yang berbeda; dahulu lipatan tanjak mencerminkan status sosial pemakainya, namun kini dipakai sebagai identitas kebanggaan budaya.", questions: ["Apa fungsi perbedaan lipatan tanjak pada zaman kerajaan dahulu?", "Bagaimana pergeseran makna pemakaian tanjak di masyarakat Kepri masa kini?"] },
+        { topic: "INFERENSI EKONOMI", cat: "Ekonomi & Sumber Daya", stimulus: "Harga ikan segar di pasar tradisional Tanjungpinang dan Batam sering melonjak naik pada bulan Januari meskipun jumlah pembeli tidak bertambah.", questions: ["Pada bulan apa harga ikan segar sering mengalami kenaikan?", "Berdasarkan kondisi cuaca di Kepri, apa penyebab logis melonjaknya harga ikan pada bulan tersebut?"] },
+        { topic: "LOGIKA DEDUKSI", cat: "Sejarah & Budaya Melayu", stimulus: "Semua karya asli Raja Ali Haji ditulis dalam aksara Arab Melayu. Kitab Pengetahuan Bahasa adalah salah satu karya asli Raja Ali Haji yang disusun pada tahun 1858.", questions: ["Pada tahun berapa Kitab Pengetahuan Bahasa disusun?", "Aksara apa yang pasti digunakan pada naskah asli Kitab Pengetahuan Bahasa?"] },
+        { topic: "ANALISIS PENDIDIKAN", cat: "Pendidikan & Sekolah Kepri", stimulus: "Sekolah-sekolah di pulau-pulau kecil Kabupaten Lingga menggunakan perahu pompong antar-jemput gratis bagi siswa yang tinggal di pulau seberang agar angka putus sekolah menurun.", questions: ["Sarana transportasi apa yang disediakan untuk siswa di pulau kecil Lingga?", "Mengapa penyediaan transportasi laut gratis sangat efektif menekan angka putus sekolah di wilayah kepulauan?"] },
+        { topic: "INFERENSI KERAJINAN", cat: "Sejarah & Budaya Melayu", stimulus: "Kain Tudung Manto asli sulaman tangan dari Daik Lingga memiliki harga jual hingga jutaan rupiah per lembar dan membutuhkan waktu pengerjaan hingga tiga bulan.", questions: ["Berapa lama waktu yang dibutuhkan untuk menyelesaikan selembar Kain Tudung Manto?", "Mengapa harga jual kain sulaman tersebut sangat tinggi?"] },
+        { topic: "LOGIKA SYARAT", cat: "Geografi & Wilayah", stimulus: "Untuk melintasi perbatasan laut dari Pelabuhan Batam Center menuju Pelabuhan HarbourFront Singapura, setiap penumpang wajib memiliki paspor yang masa berlakunya minimal enam bulan.", questions: ["Pelabuhan mana di Singapura yang menjadi tujuan dari Batam Center?", "Apa yang akan terjadi jika masa berlaku paspor penumpang hanya tersisa tiga bulan?"] },
+        { topic: "ANALISIS SEJARAH", cat: "Sejarah & Budaya Melayu", stimulus: "Perjanjian London tahun 1824 antara Inggris dan Belanda membagi wilayah Kesultanan Johor-Riau menjadi dua bagian, sehingga memisahkan hubungan pemerintahan antara Singapura-Johor dan Riau-Lingga.", questions: ["Dua negara Eropa mana yang menandatangani Perjanjian London 1824?", "Apa dampak politik jangka panjang perjanjian tersebut terhadap wilayah Kesultanan Johor-Riau?"] },
+        { topic: "INFERENSI EKOLOGI", cat: "Wisata & Alam Kepri", stimulus: "Di perairan Kabupaten Natuna, nelayan tradisional dilarang menangkap ikan napoleon yang masih berukuran kecil dan hanya boleh memanennya melalui sistem budidaya keramba jaring apung.", questions: ["Jenis ikan karang dilindungi apa yang disebutkan dalam teks?", "Bagaimana cara yang diperbolehkan agar nelayan tetap bisa memperoleh manfaat ekonomi dari ikan tersebut?"] },
+        { topic: "LOGIKA URUTAN", cat: "Kuliner & Tradisi Kepri", stimulus: "Dalam penyajian hidangan makan berhidang adat Melayu Kepri, tamu mencuci tangan menggunakan kendi air sebelum makan, menunggu orang yang dituakan mengambil nasi terlebih dahulu, baru kemudian menyantap lauk bersama.", questions: ["Siapa yang dipersilakan mengambil nasi pertama kali dalam tradisi makan berhidang?", "Nilai sopan santun apa yang diajarkan dalam tata cara makan berhidang tersebut?"] },
+        { topic: "ANALISIS INFRASTRUKTUR", cat: "Geografi & Pembangunan", stimulus: "Pembangunan kabel listrik bawah laut yang menghubungkan jaringan listrik Pulau Batam ke Pulau Bintan bertujuan mengatasi kekurangan pasokan daya listrik di Tanjungpinang dan Bintan.", questions: ["Teknologi jaringan apa yang digunakan untuk menyalurkan listrik dari Batam ke Bintan?", "Mengapa penyaluran listrik antarpulau tersebut harus dipasang di bawah dasar laut?"] },
+        { topic: "INFERENSI WISATA", cat: "Wisata & Alam Kepri", stimulus: "Banyak wisatawan yang berkunjung ke Pulau Penyengat memilih menyewa becak motor roda tiga daripada membawa mobil pribadi karena jalan-jalan di pulau tersebut sempit dan berjarak dekat.", questions: ["Kendaraan apa yang paling praktis digunakan berkeliling di Pulau Penyengat?", "Sebutkan dua alasan mengapa mobil pribadi tidak cocok digunakan di pulau tersebut!"] },
+        { topic: "LOGIKA PERBANDINGAN", cat: "Ekonomi & Sumber Daya", stimulus: "Sektor industri pengolahan dan galangan kapal menjadi penyumbang ekonomi terbesar di Kota Batam, sedangkan sektor perikanan tangkap dan minyak gas bumi mendominasi perekonomian Kabupaten Natuna.", questions: ["Apa perbedaan utama tulang punggung ekonomi antara Kota Batam dan Kabupaten Natuna?", "Faktor geografis apa yang memengaruhi perbedaan keunggulan ekonomi kedua daerah tersebut?"] },
+        { topic: "ANALISIS BUDAYA", cat: "Sejarah & Budaya Melayu", stimulus: "Pantun Melayu tidak sekadar rangkaian kata berima a-b-a-b, tetapi memiliki aturan bahwa dua baris pertama adalah sampiran yang mengambil gambaran alam sekitar dan dua baris terakhir berisi pesan moral.", questions: ["Dari mana sumber inspirasi dua baris sampiran dalam pantun Melayu tradisional?", "Mengapa masyarakat Melayu sering menggunakan pantun untuk menyampaikan nasihat atau teguran?"] },
+        { topic: "INFERENSI KESEHATAN", cat: "Ekonomi & Sumber Daya", stimulus: "Masyarakat pesisir Kepulauan Riau memiliki tingkat konsumsi ikan laut segar yang jauh lebih tinggi dibandingkan masyarakat di wilayah pedalaman pegunungan.", questions: ["Bagaimana perbandingan tingkat konsumsi ikan laut warga Kepri dengan warga pegunungan?", "Apa dampak positif tingginya konsumsi ikan laut segar bagi tumbuh kembang anak-anak di Kepri?"] },
+        { topic: "LOGIKA SYARAT", cat: "Pendidikan & Sekolah Kepri", stimulus: "Jika sebuah sekolah di Tanjungpinang menyelenggarakan upacara Hari Jadi Provinsi Kepulauan Riau pada tanggal 24 September, maka seluruh guru dan siswa mengenakan pakaian adat Melayu lengkap.", questions: ["Tanggal berapa Hari Jadi Provinsi Kepulauan Riau diperingati?", "Jika pada tanggal 24 September seluruh warga sekolah memakai pakaian adat Melayu lengkap, kegiatan apa yang sedang berlangsung?"] },
+        { topic: "ANALISIS KONSERVASI", cat: "Wisata & Alam Kepri", stimulus: "Kawasan hutan lindung Bukit Kucing di Pulau Bintan berperan penting sebagai daerah tangkapan air hujan yang menjaga ketersediaan air tawar di waduk-waduk sekitarnya.", questions: ["Apa fungsi ekologis utama hutan lindung Bukit Kucing di Pulau Bintan?", "Apa risiko yang akan terjadi pada pasokan air bersih warga jika hutan di bukit tersebut ditebangi?"] },
+        { topic: "INFERENSI SEJARAH", cat: "Sejarah & Budaya Melayu", stimulus: "Meriam-meriam besi kuno di Benteng Bukit Kursi Pulau Penyengat semuanya diarahkan menghadap ke arah perairan laut lepas menuju Tanjungpinang, bukan ke arah daratan pulau.", questions: ["Ke arah mana moncong meriam-meriam di Benteng Bukit Kursi diarahkan?", "Apa kesimpulan mengenai strategi pertahanan kerajaan pada masa itu?"] },
+        { topic: "LOGIKA URUTAN", cat: "Sejarah & Budaya Melayu", stimulus: "Dalam prosesi perkawinan Melayu Kepri, acara dimulai dari merisik (menyelidiki), dilanjutkan meminang, mengantar tanda, akad nikah, hingga bersanding di pelaminan.", questions: ["Tahapan apa yang dilakukan tepat setelah prosesi merisik?", "Mengapa tahap merisik dan meminang dilakukan sebelum acara akad nikah?"] },
+        { topic: "ANALISIS TRANSPORTASI", cat: "Geografi & Pembangunan", stimulus: "Penggunaan pelampung keselamatan (life jacket) diwajibkan bagi seluruh penumpang kapal pompong antarpulau di Tanjungpinang meskipun jarak penyeberangannya sangat dekat.", questions: ["Perlengkapan keselamatan apa yang wajib dipakai penumpang kapal pompong?", "Mengapa aturan keselamatan tersebut tetap wajib dipatuhi meskipun jarak tempuhnya singkat?"] },
+        { topic: "INFERENSI KULINER", cat: "Kuliner & Tradisi Kepri", stimulus: "Kue Bangkit dan Kue Batang Buruk selalu hadir di meja ruang tamu warga Kepulauan Riau saat Hari Raya Idulfitri karena teksturnya yang kering mampu bertahan renyah hingga berminggu-minggu dalam toples kedap udara.", questions: ["Pada perayaan hari besar apa kedua kue tersebut selalu disajikan?", "Apa keunggulan sifat fisik kedua kue tersebut sehingga cocok sebagai sajian hari raya?"] },
+        { topic: "LOGIKA DEDUKSI", cat: "Wisata & Alam Kepri", stimulus: "Semua taman wisata geopark nasional memiliki keunikan geologi yang dilindungi undang-undang. Batu Sindu di Ranai adalah bagian dari Geopark Nasional Natuna.", questions: ["Di kota mana letak situs Batu Sindu?", "Apakah keunikan geologi Batu Sindu dilindungi oleh undang-undang? Jelaskan!"] },
+        { topic: "ANALISIS SOSIAL", cat: "Sejarah & Budaya Melayu", stimulus: "Masyarakat Kota Batam dan Tanjungpinang terdiri dari beragam suku bangsa seperti Melayu, Bugis, Minang, Jawa, Batak, dan Tionghoa yang hidup berdampingan rukun dengan menjunjung pepatah 'Di mana bumi dipijak, di situ langit dijunjung'.", questions: ["Sebutkan empat suku bangsa yang hidup berdampingan di Batam dan Tanjungpinang!", "Apa makna pepatah Melayu yang menjadi kunci kerukunan masyarakat tersebut?"] },
+        { topic: "INFERENSI MARITIM", cat: "Ekonomi & Sumber Daya", stimulus: "Rumah-rumah nelayan di Kampung Tua Bakau Serip Batam memiliki jembatan kayu panjang yang menjorok ke laut untuk menambatkan sampan saat air surut.", questions: ["Apa fungsi jembatan kayu panjang yang menjorok ke laut di perkampungan nelayan?", "Mengapa sampan tidak bisa langsung ditambatkan di tepi pantai saat air surut?"] },
+        { topic: "LOGIKA PERBANDINGAN", cat: "Wisata & Alam Kepri", stimulus: "Terumbu karang di perairan Anambas tumbuh sangat subur karena air lautnya jernih dan bebas dari endapan lumpur sungai besar, berbeda dengan muara sungai besar yang airnya keruh.", questions: ["Mengapa air laut di perairan Anambas sangat jernih?", "Apa hubungan antara kejernihan air laut dengan pertumbuhan terumbu karang?"] },
+        { topic: "ANALISIS SEJARAH", cat: "Sejarah & Budaya Melayu", stimulus: "Engku Putri Raja Hamidah memegang peranan kunci dalam sejarah Kesultanan Riau-Lingga karena beliau dipercaya menyimpan regalia atau alat kebesaran kerajaan yang menjadi syarat sahnya penobatan seorang sultan.", questions: ["Siapa tokoh perempuan bangsawan yang memegang alat kebesaran kerajaan tersebut?", "Mengapa peran Engku Putri Raja Hamidah sangat menentukan dalam pemerintahan kesultanan?"] },
+        { topic: "INFERENSI EKONOMI", cat: "Ekonomi & Sumber Daya", stimulus: "Banyak pelaku UMKM di Tanjungpinang kini mengemas otak-otak dan kerupuk gonggong dalam kemasan kedap udara (vakum) agar dapat dibawa wisatawan sebagai oleh-oleh penerbangan jarak jauh.", questions: ["Teknologi pengemasan apa yang diterapkan pelaku UMKM Tanjungpinang?", "Masalah apa yang berhasil diatasi dengan penggunaan kemasan kedap udara tersebut?"] },
+        { topic: "LOGIKA POSISI", cat: "Geografi & Wilayah", stimulus: "Pelabuhan Batu Ampar berada di sisi utara Pulau Batam menghadap Selat Singapura, sedangkan Jembatan Barelang membentang di sisi selatan Pulau Batam menuju Pulau Rempang.", questions: ["Jika seseorang berada di Pelabuhan Batu Ampar dan ingin menuju Jembatan Barelang, ke arah mata angin mana ia harus berkendara?", "Selat apa yang berhadapan langsung dengan Pelabuhan Batu Ampar?"] },
+        { topic: "ANALISIS BUDAYA", cat: "Sejarah & Budaya Melayu", stimulus: "Dalam seni berbalas pantun Melayu, seseorang dianggap kalah atau kurang tangkas apabila menjawab pantun lawan dengan rima yang tidak sesuai atau membutuhkan waktu terlalu lama untuk berpikir.", questions: ["Sebutkan dua hal yang membuat peserta berbalas pantun dianggap kurang tangkas!", "Kemampuan berbahasa apa yang diasah melalui tradisi berbalas pantun?"] },
+        { topic: "INFERENSI LINGKUNGAN", cat: "Wisata & Alam Kepri", stimulus: "Hutan bakau di sepanjang pesisir Kepulauan Riau memiliki akar rapat yang mampu meredam energi gelombang besar sebelum mencapai permukiman warga di daratan.", questions: ["Bagaimana cara hutan bakau melindungi permukiman warga pesisir?", "Apa yang akan terjadi pada desa-desa pesisir jika hutan bakau tersebut ditebang habis?"] },
+        { topic: "ANALISIS PENDIDIKAN", cat: "Pendidikan & Sekolah Kepri", stimulus: "Melalui permainan FlipCard Literasi bertema Kepulauan Riau di kelas, siswa tidak hanya berlatih menyimak informasi secara teliti tetapi juga mengenal kekayaan daerahnya sendiri.", questions: ["Sebutkan dua manfaat utama penggunaan media FlipCard Literasi bertema Kepulauan Riau bagi siswa!", "Mengapa pengenalan konteks daerah sendiri penting dalam pembelajaran literasi di sekolah?"] }
+      ]
+    };
+
+    // Susun database terstruktur 150 kartu (Nomor 1–50 untuk setiap tingkat bintang)
+    const literacyCards = [];
+    [1, 2, 3].forEach(starLevel => {
+      const starSymbol = "★".repeat(starLevel);
+      const starLabel = starLevel === 1 ? "★ (Mudah)" : starLevel === 2 ? "★★ (Sedang)" : "★★★ (HOTS)";
+      rawCardsByStar[starLevel].forEach((item, index) => {
+        const num = index + 1;
+        literacyCards.push({
+          uid: `kepri-${starLevel}-${num}`,
+          number: num,
+          starLevel: starLevel,
+          difficulty: starSymbol,
+          difficultyLabel: starLabel,
+          topic: item.topic,
+          categoryName: item.cat,
+          stimulus: item.stimulus,
+          questions: item.questions
+        });
+      });
+    });
+
+    // Tema Warna Nuansa Melayu & Bahari Kepulauan Riau per Tingkat Bintang
+    const starThemes = {
+      1: {
+        title: "BINTANG 1 (★) — TINGKAT MUDAH (KEPRI)",
+        subtitle: "Fokus: Fakta Dasar Geografi, Kuliner, & Budaya Kepulauan Riau (50 Kartu)",
+        gradient: "from-emerald-600 via-teal-600 to-cyan-700",
+        badge: "bg-emerald-600",
+        border: "border-emerald-500",
+        tabActive: "bg-emerald-600 text-white shadow-sm",
+        lightBg: "bg-emerald-50",
+        textAccent: "text-emerald-700"
+      },
+      2: {
+        title: "BINTANG 2 (★★) — TINGKAT SEDANG (KEPRI)",
+        subtitle: "Fokus: Hubungan Sebab-Akibat, Proses Tradisi, & Kehidupan Maritim Kepri (50 Kartu)",
+        gradient: "from-sky-600 via-blue-700 to-indigo-700",
+        badge: "bg-blue-600",
+        border: "border-blue-500",
+        tabActive: "bg-blue-600 text-white shadow-sm",
+        lightBg: "bg-blue-50",
+        textAccent: "text-blue-700"
+      },
+      3: {
+        title: "BINTANG 3 (★★★) — TINGKAT HOTS (KEPRI)",
+        subtitle: "Fokus: Inferensi Sejarah, Logika Pulau, & Analisis Kritis Kepulauan Riau (50 Kartu)",
+        gradient: "from-amber-500 via-yellow-600 to-orange-600",
+        badge: "bg-amber-600",
+        border: "border-amber-500",
+        tabActive: "bg-amber-600 text-white shadow-sm",
+        lightBg: "bg-amber-50",
+        textAccent: "text-amber-800"
+      }
+    };
+
+    // STATE APLIKASI
+    let currentStarLevel = 1;
+    let activeCard = null;
+    let isStimulusHidden = false;
+    let readCount = 0;
+    let completedCardIds = new Set(JSON.parse(localStorage.getItem('literasi_kepri_150') || '[]'));
+
+    // INISIALISASI SAAT HALAMAN DIMUAT
+    window.addEventListener('DOMContentLoaded', () => {
+      renderStarTabs();
+      renderCardsWall();
+      updateHeaderStats();
+      setupKeyboardShortcuts();
+    });
+
+    function updateHeaderStats() {
+      document.getElementById('completedCountText').textContent = `${completedCardIds.size}/150`;
+    }
+
+    function renderStarTabs() {
+      const container = document.getElementById('starTabs');
+      const tabs = [
+        { level: 1, label: "★ Bintang 1 (50)" },
+        { level: 2, label: "★★ Bintang 2 (50)" },
+        { level: 3, label: "★★★ Bintang 3 (50)" }
+      ];
+
+      container.innerHTML = tabs.map(tab => {
+        const active = currentStarLevel === tab.level;
+        const theme = starThemes[tab.level];
+        const doneInLevel = literacyCards.filter(c => c.starLevel === tab.level && completedCardIds.has(c.uid)).length;
+        return `
+          <button onclick="selectStarLevel(${tab.level})"
+            class="px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer flex items-center gap-1.5 ${
+              active
+                ? theme.tabActive
+                : 'text-slate-600 hover:bg-white/80'
+            }">
+            <span>${tab.label}</span>
+            <span class="text-[11px] px-1.5 py-0.5 rounded-md ${active ? 'bg-black/20 text-white' : 'bg-slate-200 text-slate-700'}">
+              ${doneInLevel}/50
+            </span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectStarLevel(level) {
+      currentStarLevel = level;
+      renderStarTabs();
+      renderCardsWall();
+    }
+
+    // Render 50 Kartu untuk Tingkat Bintang Aktif dalam 1 Layar Penuh (Grid 10 Kolom x 5 Baris di PID)
+    function renderCardsWall() {
+      const wall = document.getElementById('cardsWallContainer');
+      const cardsToRender = literacyCards.filter(c => c.starLevel === currentStarLevel);
+      const theme = starThemes[currentStarLevel];
+
+      wall.innerHTML = `
+        <section class="bg-white/95 backdrop-blur-sm rounded-3xl p-3.5 sm:p-5 shadow-md border-2 border-amber-200/80">
+          <!-- Baris Info Tingkat Bintang -->
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2.5 border-b border-slate-200/80">
+            <div class="flex items-center gap-2.5">
+              <span class="px-3 py-1 rounded-xl ${theme.badge} text-white font-display font-extrabold text-xs sm:text-sm shadow-xs">
+                ${theme.title}
+              </span>
+              <span class="text-xs sm:text-sm text-slate-600 font-medium hidden md:inline">
+                ${theme.subtitle}
+              </span>
+            </div>
+            <span class="text-xs font-bold px-3 py-1 rounded-full ${theme.lightBg} ${theme.textAccent}">
+              Sentuh Nomor 1 – 50 untuk Membuka
+            </span>
+          </div>
+
+          <!-- Grid 50 Kartu Bernomor (10 Kolom x 5 Baris pada Layar PID agar Semua 50 Tampil dalam 1 Layar) -->
+          <div class="grid grid-cols-5 sm:grid-cols-10 gap-2 sm:gap-2.5">
+            ${cardsToRender.map(card => {
+              const isDone = completedCardIds.has(card.uid);
+              return `
+                <button onclick="openCardByUid('${card.uid}')"
+                  title="Kartu #${card.number} - ${card.topic}"
+                  class="group relative rounded-2xl p-2 sm:p-2.5 flex flex-col items-center justify-center text-center transition-all duration-150 cursor-pointer shadow-sm hover:shadow-lg hover:scale-105 active:scale-95 aspect-square border-2 ${
+                    isDone
+                      ? 'bg-slate-200 text-slate-500 border-slate-300'
+                      : `bg-gradient-to-br ${theme.gradient} text-white border-amber-200/40`
+                  }">
+
+                  <!-- Bintang Kecil di Atas -->
+                  <span class="text-[10px] sm:text-xs font-bold leading-none mb-0.5 ${isDone ? 'text-emerald-600' : 'text-amber-200'}">
+                    ${isDone ? '<i class="fa-solid fa-circle-check"></i>' : card.difficulty}
+                  </span>
+
+                  <!-- Nomor Kartu 1 - 50 Besar & Jelas -->
+                  <span class="font-display text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight leading-none drop-shadow-xs">
+                    ${card.number}
+                  </span>
+
+                  <!-- Label Kecil Bawah -->
+                  <span class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider mt-1 opacity-85">
+                    ${isDone ? 'Selesai' : 'Buka'}
+                  </span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </section>
+      `;
+    }
+
+    // BUKA KARTU YANG DIPILIH MURID
+    function openCardByUid(uid) {
+      stopSpeech();
+      const card = literacyCards.find(c => c.uid === uid);
+      if (!card) return;
+
+      activeCard = card;
+      const theme = starThemes[card.starLevel];
+
+      readCount = 0;
+      document.getElementById('readCounterText').textContent = '0/2';
+
+      const modalBox = document.getElementById('modalCardBox');
+      modalBox.className = `animate-pop-flip bg-white shadow-2xl border-4 ${theme.border} rounded-3xl p-5 sm:p-8 flex flex-col justify-between text-slate-800 max-h-[90vh]`;
+
+      const backBadge = document.getElementById('backCardNumber');
+      backBadge.className = `px-3.5 py-1.5 rounded-xl ${theme.badge} text-white font-display font-extrabold text-base sm:text-xl shadow-sm`;
+      backBadge.textContent = `KARTU ${card.difficulty} #${card.number}`;
+
+      document.getElementById('backTopicLabel').textContent = card.topic;
+      document.getElementById('backCategorySub').textContent = `Kategori: ${card.categoryName} • Kepulauan Riau`;
+      document.getElementById('backDifficultyBadge').textContent = `TINGKAT: ${card.difficultyLabel}`;
+      document.getElementById('backStimulusText').textContent = `"${card.stimulus}"`;
+
+      updateStimulusVisibilityUI();
+
+      const qList = document.getElementById('backQuestionsList');
+      qList.innerHTML = card.questions.map((q, idx) => `
+        <li onclick="toggleQuestionChecked(this)"
+            class="p-3 sm:p-3.5 rounded-xl bg-white hover:bg-emerald-50/60 border border-slate-200 flex items-start gap-3 cursor-pointer transition group">
+          <span class="q-num w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-100 text-emerald-800 font-extrabold text-sm sm:text-base flex items-center justify-center shrink-0 mt-0.5 group-hover:bg-emerald-600 group-hover:text-white transition">
+            ${idx + 1}
+          </span>
+          <span class="q-text text-slate-800 font-semibold text-base sm:text-xl leading-snug flex-1">
+            ${q}
+          </span>
+          <i class="q-check fa-regular fa-square-check text-slate-300 text-xl mt-1 transition"></i>
+        </li>
+      `).join('');
+
+      updateCompletedButtonUI(card.uid);
+
+      const modal = document.getElementById('activeCardModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      modalBox.classList.remove('animate-pop-flip');
+      void modalBox.offsetWidth;
+      modalBox.classList.add('animate-pop-flip');
+    }
+
+    function closeCardModal() {
+      stopSpeech();
+      const modal = document.getElementById('activeCardModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      activeCard = null;
+      renderStarTabs();
+      renderCardsWall();
+      updateHeaderStats();
+    }
+
+    function handleBackdropClick(event) {
+      if (event.target.id === 'activeCardModal') {
+        closeCardModal();
+      }
+    }
+
+    function pickRandomCard() {
+      const pool = literacyCards.filter(c => c.starLevel === currentStarLevel);
+      const uncompleted = pool.filter(c => !completedCardIds.has(c.uid));
+      const targetPool = uncompleted.length > 0 ? uncompleted : pool;
+
+      const randomCard = targetPool[Math.floor(Math.random() * targetPool.length)];
+      openCardByUid(randomCard.uid);
+    }
+
+    // FITUR PEDAGOGIS GURU: SEMBUNYIKAN STIMULUS & PEMBACA SUARA (TTS)
+    function toggleStimulusVisibility() {
+      isStimulusHidden = !isStimulusHidden;
+      updateStimulusVisibilityUI();
+    }
+
+    function updateStimulusVisibilityUI() {
+      const wrapper = document.getElementById('stimulusTextWrapper');
+      const placeholder = document.getElementById('stimulusHiddenPlaceholder');
+      const eyeIcon = document.getElementById('eyeIcon');
+      const eyeText = document.getElementById('eyeText');
+
+      if (isStimulusHidden) {
+        wrapper.classList.add('hidden');
+        placeholder.classList.remove('hidden');
+        eyeIcon.className = 'fa-solid fa-eye';
+        eyeText.textContent = 'Tampilkan Teks';
+      } else {
+        wrapper.classList.remove('hidden');
+        placeholder.classList.add('hidden');
+        eyeIcon.className = 'fa-solid fa-eye-slash';
+        eyeText.textContent = 'Sembunyikan Teks';
+      }
+    }
+
+    function incrementReadCount() {
+      readCount = (readCount + 1) % 3;
+      document.getElementById('readCounterText').textContent = `${readCount}/2`;
+    }
+
+    function speakStimulus() {
+      if (!('speechSynthesis' in window) || !activeCard) return;
+
+      if (window.speechSynthesis.speaking) {
+        stopSpeech();
+        return;
+      }
+
+      const utterance = new SpeechSynthesisUtterance(activeCard.stimulus);
+      utterance.lang = 'id-ID';
+      utterance.rate = 0.92;
+
+      const speakIcon = document.getElementById('speakIcon');
+      const speakText = document.getElementById('speakText');
+
+      utterance.onstart = () => {
+        speakIcon.className = 'fa-solid fa-stop';
+        speakText.textContent = 'Berhenti';
+        if (readCount < 2) {
+          readCount++;
+          document.getElementById('readCounterText').textContent = `${readCount}/2`;
+        }
+      };
+
+      utterance.onend = () => {
+        speakIcon.className = 'fa-solid fa-play';
+        speakText.textContent = 'Putar Suara';
+      };
+
+      utterance.onerror = () => {
+        speakIcon.className = 'fa-solid fa-play';
+        speakText.textContent = 'Putar Suara';
+      };
+
+      window.speechSynthesis.speak(utterance);
+    }
+
+    function stopSpeech() {
+      if ('speechSynthesis' in window && window.speechSynthesis.speaking) {
+        window.speechSynthesis.cancel();
+      }
+      const speakIcon = document.getElementById('speakIcon');
+      const speakText = document.getElementById('speakText');
+      if (speakIcon && speakText) {
+        speakIcon.className = 'fa-solid fa-play';
+        speakText.textContent = 'Putar Suara';
+      }
+    }
+
+    function toggleQuestionChecked(liElement) {
+      const checkIcon = liElement.querySelector('.q-check');
+      const qText = liElement.querySelector('.q-text');
+      const isChecked = liElement.classList.toggle('bg-emerald-50');
+
+      if (isChecked) {
+        liElement.classList.remove('bg-white');
+        liElement.classList.add('border-emerald-300');
+        checkIcon.className = 'q-check fa-solid fa-square-check text-emerald-600 text-xl mt-1';
+        qText.classList.add('text-emerald-950');
+      } else {
+        liElement.classList.add('bg-white');
+        liElement.classList.remove('border-emerald-300');
+        checkIcon.className = 'q-check fa-regular fa-square-check text-slate-300 text-xl mt-1';
+        qText.classList.remove('text-emerald-950');
+      }
+    }
+
+    // TANDAI KARTU SELESAI & SIMPAN DI BROWSER
+    function toggleCardCompleted() {
+      if (!activeCard) return;
+      if (completedCardIds.has(activeCard.uid)) {
+        completedCardIds.delete(activeCard.uid);
+      } else {
+        completedCardIds.add(activeCard.uid);
+      }
+      localStorage.setItem('literasi_kepri_150', JSON.stringify([...completedCardIds]));
+      updateCompletedButtonUI(activeCard.uid);
+      updateHeaderStats();
+    }
+
+    function updateCompletedButtonUI(uid) {
+      const btn = document.getElementById('btnMarkDone');
+      const done = completedCardIds.has(uid);
+      if (done) {
+        btn.className = "px-5 py-2.5 rounded-xl font-bold text-sm sm:text-base flex items-center gap-2 transition cursor-pointer bg-emerald-600 text-white border border-emerald-600 shadow-sm";
+        btn.innerHTML = `<i class="fa-solid fa-circle-check text-lg"></i><span>Kartu Sudah Selesai</span>`;
+      } else {
+        btn.className = "px-5 py-2.5 rounded-xl font-bold text-sm sm:text-base flex items-center gap-2 transition cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300";
+        btn.innerHTML = `<i class="fa-regular fa-circle-check text-lg"></i><span>Tandai Kartu Selesai</span>`;
+      }
+    }
+
+    function resetProgress() {
+      completedCardIds.clear();
+      localStorage.removeItem('literasi_kepri_150');
+      renderStarTabs();
+      renderCardsWall();
+      updateHeaderStats();
+    }
+
+    // MODE LAYAR PENUH (FULLSCREEN) UNTUK SMARTBOARD / PID
+    function toggleFullScreen() {
+      const icon = document.getElementById('fullscreenIcon');
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+        icon.className = 'fa-solid fa-compress text-base sm:text-lg';
+      } else {
+        if (document.exitFullscreen) {
+          document.exitFullscreen();
+          icon.className = 'fa-solid fa-expand text-base sm:text-lg';
+        }
+      }
+    }
+
+    function setupKeyboardShortcuts() {
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && activeCard) {
+          closeCardModal();
+        }
+      });
+    }
+  </script>
+</body>
+</html>
